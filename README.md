@@ -71,10 +71,10 @@ export default [
 
 | Rule | What it enforces |
 | --- | --- |
-| [`strict-args`](docs/rules/strict-args.md) | Functions take a single object parameter with an inline object type (name configurable via `allowedNames`). No multiple params, no destructuring, no optional properties (configurable per name via `optionalAllowedFor`), no type references. Callback-position functions are exempt. |
+| [`strict-args`](docs/rules/strict-args.md) | Functions with more than one input take a single object parameter, so callers cannot pass values in the wrong order. Options add name enforcement (`allowedNames`) and stricter style checks for single parameters (`requireObjectParam`, `allowDestructuring`, `allowOptional`). Callback-position functions are exempt. |
 | [`no-explicit-return-type`](docs/rules/no-explicit-return-type.md) | No return type annotations. Let TypeScript infer them. Type predicates (`x is Foo`), overload signatures, and directly recursive functions are exempt; `allowExported` permits annotations on exported functions. Has autofix. |
 | [`no-enum`](docs/rules/no-enum.md) | No enums. Use `as const` objects with derived types instead. |
-| [`no-type-assertion`](docs/rules/no-type-assertion.md) | No `as` or angle-bracket type assertions. Use `satisfies` instead. `as const` is still allowed. |
+| [`no-type-assertion`](docs/rules/no-type-assertion.md) | No `as` or angle-bracket type assertions. Narrow with a type guard, validate with a schema, or use `satisfies` to check a literal. `as const` is still allowed. |
 | [`no-explicit-any`](docs/rules/no-explicit-any.md) | No explicit `any` annotations. Re-exports the canonical `@typescript-eslint` rule and prevents replacing an assertion with an `any` bridge. |
 | [`no-unsafe-assignment`](docs/rules/no-unsafe-assignment.md) | No assigning inferred or explicit `any` values into typed variables/properties. Re-exports the canonical type-aware `@typescript-eslint` rule. |
 | [`prefer-type-over-interface`](docs/rules/prefer-type-over-interface.md) | No `interface` declarations. Use `type` aliases. `declare global`/`declare module` blocks and `.d.ts` files are exempt. Has autofix (`extends` becomes an intersection). |

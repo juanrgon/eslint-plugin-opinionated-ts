@@ -8,6 +8,13 @@ RuleTester.it = it
 
 const ruleTester = new RuleTester()
 
+// The stricter style checks the defaults leave off.
+const strict = {
+  requireObjectParam: true,
+  allowDestructuring: false,
+  allowOptional: false,
+} as const
+
 ruleTester.run('strict-args', strictArgs, {
   valid: [
     // Zero params is fine
@@ -46,54 +53,27 @@ ruleTester.run('strict-args', strictArgs, {
     // optionalAllowedFor: optional props are correct modeling for components
     {
       code: 'function Badge(props: { label: string; className?: string }) { return props.label }',
-      options: [{ allowedNames: ['args', 'props'], optionalAllowedFor: ['props'] }],
+      options: [{ allowedNames: ['args', 'props'], allowOptional: false, optionalAllowedFor: ['props'] }],
     },
     // No allowedNames — any parameter name is accepted by default
     'const getSession = (ctx: { req: string; res: string }) => ctx.req',
     'function process(input: { data: string }) { return input.data }',
+
+    // Defaults: one input cannot be passed in the wrong order, so its shape is free
+    'function double(n: number) { return n * 2 }',
+    'type Opts = { name: string }; function foo(args: Opts) { return args }',
+    'function onSubmit(event: SubmitEvent) { return event }',
+    'function foo(args: { name: string; age?: number }) { return args }',
+    'function foo({ name }: { name: string }) { return name }',
+    'const foo = ({ id, label }: { id: string; label?: string }) => id',
+    'function foo([a, b]: [string, number]) { return a }',
+    'function foo(n = 1) { return n }',
   ],
   invalid: [
-    // optionalAllowedFor does not exempt `args`
-    {
-      code: 'function createUser(args: { name: string; isAdmin?: boolean }) { return args.name }',
-      options: [{ allowedNames: ['args', 'props'], optionalAllowedFor: ['props'] }],
-      errors: [{ messageId: 'noOptional' }],
-    },
     // Multiple params
     {
       code: 'function foo(a: string, b: number) { return a }',
       errors: [{ messageId: 'singleArg' }],
-    },
-    // Wrong param name — only enforced when allowedNames is provided
-    {
-      code: 'function foo(opts: { name: string }) { return opts.name }',
-      options: [{ allowedNames: ['args'], optionalAllowedFor: [] }],
-      errors: [{ messageId: 'argName' }],
-    },
-    // Type reference instead of inline
-    {
-      code: 'type Opts = { name: string }; function foo(args: Opts) { return args }',
-      errors: [{ messageId: 'inlineType' }],
-    },
-    // Optional property
-    {
-      code: 'function foo(args: { name: string; age?: number }) { return args }',
-      errors: [{ messageId: 'noOptional' }],
-    },
-    // Destructured params
-    {
-      code: 'function foo({ name }: { name: string }) { return name }',
-      errors: [{ messageId: 'noDestructure' }],
-    },
-    // Arrow with destructured params
-    {
-      code: 'const foo = ({ id }: { id: string }) => id',
-      errors: [{ messageId: 'noDestructure' }],
-    },
-    // Array destructuring
-    {
-      code: 'function foo([a, b]: [string, number]) { return a }',
-      errors: [{ messageId: 'noDestructure' }],
     },
     // Rest element
     {
@@ -105,13 +85,73 @@ ruleTester.run('strict-args', strictArgs, {
       code: 'function foo(this: Context, a: string, b: number) { return a }',
       errors: [{ messageId: 'singleArg' }],
     },
-    // Shape checks still apply to params with arbitrary names
+    // Destructuring stays allowed, but two inputs still error
+    {
+      code: 'const foo = ({ id }: { id: string }, label: string) => id',
+      errors: [{ messageId: 'singleArg' }],
+    },
+    // Wrong param name — only enforced when allowedNames is provided
+    {
+      code: 'function foo(opts: { name: string }) { return opts.name }',
+      options: [{ allowedNames: ['args'] }],
+      errors: [{ messageId: 'argName' }],
+    },
+
+    // Strict options turn the style checks back on
+    {
+      code: 'function createUser(args: { name: string; isAdmin?: boolean }) { return args.name }',
+      options: [{ allowedNames: ['args', 'props'], allowOptional: false, optionalAllowedFor: ['props'] }],
+      errors: [{ messageId: 'noOptional' }],
+    },
+    {
+      code: 'type Opts = { name: string }; function foo(args: Opts) { return args }',
+      options: [strict],
+      errors: [{ messageId: 'inlineType' }],
+    },
+    {
+      code: 'function double(n: number) { return n * 2 }',
+      options: [strict],
+      errors: [{ messageId: 'inlineType' }],
+    },
+    {
+      code: 'function foo(n = 1) { return n }',
+      options: [strict],
+      errors: [{ messageId: 'singleArg' }],
+    },
+    {
+      code: 'function foo(args: { name: string; age?: number }) { return args }',
+      options: [strict],
+      errors: [{ messageId: 'noOptional' }],
+    },
+    {
+      code: 'function foo({ name }: { name: string }) { return name }',
+      options: [strict],
+      errors: [{ messageId: 'noDestructure' }],
+    },
+    {
+      code: 'const foo = ({ id }: { id: string }) => id',
+      options: [strict],
+      errors: [{ messageId: 'noDestructure' }],
+    },
+    {
+      code: 'function foo([a, b]: [string, number]) { return a }',
+      options: [strict],
+      errors: [{ messageId: 'noDestructure' }],
+    },
+    // Destructuring allowed, optional properties still checked when asked
+    {
+      code: 'const foo = ({ id }: { id: string; label?: string }) => id',
+      options: [{ allowOptional: false }],
+      errors: [{ messageId: 'noOptional' }],
+    },
     {
       code: 'type Ctx = { req: string }; function foo(ctx: Ctx) { return ctx.req }',
+      options: [strict],
       errors: [{ messageId: 'inlineType' }],
     },
     {
       code: 'function foo(ctx: { req: string; res?: string }) { return ctx.req }',
+      options: [strict],
       errors: [{ messageId: 'noOptional' }],
     },
   ],
