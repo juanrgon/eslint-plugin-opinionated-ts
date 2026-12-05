@@ -33,17 +33,32 @@ type StrictArgsOptions = {
   // When omitted, any parameter name is accepted; providing a list opts in
   // to name enforcement.
   allowedNames?: string[]
-  optionalAllowedFor: string[]
+  // The defaults flag only what causes bugs: two or more positional
+  // parameters, which callers can pass in the wrong order. Each flag below
+  // turns a stricter style check back on.
+  requireObjectParam?: boolean
+  allowDestructuring?: boolean
+  allowOptional?: boolean
+  // With allowOptional: false, parameter names whose properties may still be
+  // optional (for example React `props`).
+  optionalAllowedFor?: string[]
 }
 
 export const strictArgs = createRule<[StrictArgsOptions], 'singleArg' | 'argName' | 'inlineType' | 'noOptional' | 'noDestructure'>({
   name: 'strict-args',
-  defaultOptions: [{ optionalAllowedFor: [] }],
+  defaultOptions: [
+    {
+      requireObjectParam: false,
+      allowDestructuring: true,
+      allowOptional: true,
+      optionalAllowedFor: [],
+    },
+  ],
   meta: {
     type: 'suggestion',
     docs: {
       description:
-        'Require functions to use a single object parameter with an inline type annotation and no optional properties',
+        'Require functions with more than one input to take a single object parameter',
     },
     schema: [
       {
@@ -54,6 +69,9 @@ export const strictArgs = createRule<[StrictArgsOptions], 'singleArg' | 'argName
             items: { type: 'string' },
             minItems: 1,
           },
+          requireObjectParam: { type: 'boolean' },
+          allowDestructuring: { type: 'boolean' },
+          allowOptional: { type: 'boolean' },
           optionalAllowedFor: {
             type: 'array',
             items: { type: 'string' },
@@ -76,7 +94,10 @@ export const strictArgs = createRule<[StrictArgsOptions], 'singleArg' | 'argName
   },
   create(context, [options]) {
     const allowedNames = options.allowedNames
-    const optionalAllowedFor = options.optionalAllowedFor
+    const requireObjectParam = options.requireObjectParam ?? false
+    const allowDestructuring = options.allowDestructuring ?? true
+    const allowOptional = options.allowOptional ?? true
+    const optionalAllowedFor = options.optionalAllowedFor ?? []
 
     function check(args: { params: TSESTree.Parameter[] }) {
       const params = args.params.filter(
@@ -91,23 +112,29 @@ export const strictArgs = createRule<[StrictArgsOptions], 'singleArg' | 'argName
 
       const param = params[0]!
 
-      if (param.type === AST_NODE_TYPES.ObjectPattern) {
-        context.report({ node: param, messageId: 'noDestructure' })
-        return
-      }
-
-      if (param.type === AST_NODE_TYPES.ArrayPattern) {
-        context.report({ node: param, messageId: 'noDestructure' })
-        return
-      }
-
       if (param.type === AST_NODE_TYPES.RestElement) {
         context.report({ node: param, messageId: 'singleArg' })
         return
       }
 
+      if (
+        param.type === AST_NODE_TYPES.ObjectPattern ||
+        param.type === AST_NODE_TYPES.ArrayPattern
+      ) {
+        if (!allowDestructuring) {
+          context.report({ node: param, messageId: 'noDestructure' })
+          return
+        }
+        checkOptional({ typeAnnotation: param.typeAnnotation, name: 'args' })
+        return
+      }
+
       if (param.type !== AST_NODE_TYPES.Identifier) {
-        context.report({ node: param, messageId: 'singleArg' })
+        // A default value (`a = 1`) is a positional parameter in disguise
+        // only when it must be an object; one input is fine otherwise.
+        if (requireObjectParam) {
+          context.report({ node: param, messageId: 'singleArg' })
+        }
         return
       }
 
@@ -127,13 +154,27 @@ export const strictArgs = createRule<[StrictArgsOptions], 'singleArg' | 'argName
 
       const typeNode = typeAnnotation.typeAnnotation
       if (typeNode.type !== AST_NODE_TYPES.TSTypeLiteral) {
-        context.report({ node: typeNode, messageId: 'inlineType' })
+        // One input of any type cannot be passed in the wrong order.
+        if (requireObjectParam) {
+          context.report({ node: typeNode, messageId: 'inlineType' })
+        }
         return
       }
 
+      checkOptional({ typeAnnotation, name: param.name })
+    }
+
+    function checkOptional(args: {
+      typeAnnotation: TSESTree.TSTypeAnnotation | undefined
+      name: string
+    }) {
+      if (allowOptional) return
+      const typeNode = args.typeAnnotation?.typeAnnotation
+      if (typeNode?.type !== AST_NODE_TYPES.TSTypeLiteral) return
+
       // Optionality is correct modeling for React props (`className?`), but a
       // hidden decision for function args — configurable per parameter name.
-      if (optionalAllowedFor.includes(param.name)) return
+      if (optionalAllowedFor.includes(args.name)) return
 
       for (const member of typeNode.members) {
         if (
@@ -143,7 +184,7 @@ export const strictArgs = createRule<[StrictArgsOptions], 'singleArg' | 'argName
           context.report({
             node: member,
             messageId: 'noOptional',
-            data: { name: param.name },
+            data: { name: args.name },
           })
         }
       }

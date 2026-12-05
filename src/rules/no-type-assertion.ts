@@ -17,13 +17,13 @@ export const noTypeAssertion = createRule({
     type: 'suggestion',
     docs: {
       description:
-        'Disallow type assertions (`as` and angle-bracket syntax) — use `satisfies` instead',
+        'Disallow type assertions (`as` and angle-bracket syntax); narrow or validate instead',
     },
     schema: [],
     messages: {
-      noAs: 'Do not use `as` for type assertions. Use `satisfies` instead.',
+      noAs: 'Do not use `as` to change a type. Narrow it with a type guard or `instanceof`, validate it with a schema such as zod, or use `satisfies` if you only need to check the value.',
       noAngleBracket:
-        'Do not use angle-bracket type assertions. Use `satisfies` instead.',
+        'Do not use angle-bracket type assertions. Narrow it with a type guard or `instanceof`, validate it with a schema such as zod, or use `satisfies` if you only need to check the value.',
     },
   },
   create(context) {
